@@ -196,6 +196,8 @@ class OverlayManager(private val ctx: Context) {
 
     /** Tryb edycji: pokazuje puste pola z podpisami, żeby było widać, gdzie są. */
     var editMode = false
+        private set
+    private val editOff = Runnable { setEditMode(false) }
 
     /** Chwilowe ukrycie zegara i pól (np. gdy na ekranie jest launcher, który pokazuje je sam). Nie zapisuje się w ustawieniach. */
     private var pausedUntil = 0L
@@ -209,8 +211,6 @@ class OverlayManager(private val ctx: Context) {
         refreshAll()
         if (seconds > 0) handler.postDelayed(unpause, seconds * 1000 + 50)
     }
-        private set
-    private val editOff = Runnable { setEditMode(false) }
 
     /** Zapisane ustawienia (tylko zmienione pola). */
     private val stored: JSONObject = try {

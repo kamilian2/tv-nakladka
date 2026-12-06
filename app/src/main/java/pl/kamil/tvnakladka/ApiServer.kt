@@ -88,7 +88,7 @@ class ApiServer(
                     "/camera" -> { overlay.showCameras(j); ok() }
                     "/camera/stop" -> { overlay.stopCameras(); ok() }
                     "/overlay/pause" -> {
-                        overlay.pause(if (j.optBoolean("on", true)) parseSeconds(j.opt("seconds"), 15).coerceIn(1, 600) else 0)
+                        overlay.pause(if (j.optBoolean("on", true)) parseSeconds(j.opt("seconds"), 15).coerceIn(1L, 600L) else 0L)
                         ok().put("paused", overlay.isPaused)
                     }
                     "/entity/show" -> {
