@@ -196,6 +196,19 @@ class OverlayManager(private val ctx: Context) {
 
     /** Tryb edycji: pokazuje puste pola z podpisami, żeby było widać, gdzie są. */
     var editMode = false
+
+    /** Chwilowe ukrycie zegara i pól (np. gdy na ekranie jest launcher, który pokazuje je sam). Nie zapisuje się w ustawieniach. */
+    private var pausedUntil = 0L
+    private val unpause = Runnable { refreshAll() }
+    val isPaused get() = System.currentTimeMillis() < pausedUntil
+
+    /** seconds <= 0 – od razu przywróć. Wygasa samo, więc zawieszony launcher nie ukryje nakładki na stałe. */
+    fun pause(seconds: Long) {
+        handler.removeCallbacks(unpause)
+        pausedUntil = if (seconds > 0) System.currentTimeMillis() + seconds * 1000 else 0L
+        refreshAll()
+        if (seconds > 0) handler.postDelayed(unpause, seconds * 1000 + 50)
+    }
         private set
     private val editOff = Runnable { setEditMode(false) }
 
@@ -498,6 +511,7 @@ class OverlayManager(private val ctx: Context) {
             el.text.text = item?.text ?: if (editMode) ELEMENT_NAMES[name] else ""
             el.pill.visibility = if (show) View.VISIBLE else View.GONE
         }
+        if (isPaused) el.pill.visibility = View.GONE
         position(name)
     }
 

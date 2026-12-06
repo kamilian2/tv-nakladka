@@ -37,6 +37,7 @@ Wszystko można zmienić na trzy sposoby:
 | `/camera` | kamery na dole | `streams` (lista adresów lub `{url, label}`), `duration` |
 | `/camera/stop` | zamknij kamery | – |
 | `/edit` | tryb edycji (widać puste pola) | `on`, `seconds` |
+| `/overlay/pause` | chwilowo ukryj zegar i pola (np. gdy launcher pokazuje je sam); wygasa samo | `seconds` (domyślnie 15, maks. 600), `on:false` = pokaż od razu |
 
 Ustawienia elementu (`clock`, `e1`–`e3`): `visible`, `x`, `y` (0–100 %), `size`, `font`, `bold`, `color`, `background` (`#AARRGGBB`), `format` (tylko zegar).
 Czcionki: `sans-serif`, `sans-serif-medium`, `sans-serif-black`, `sans-serif-light`, `sans-serif-thin`, `sans-serif-condensed`, `serif`, `monospace`, `casual`, `cursive`, `asset:dseg7`, `asset:dseg14`.

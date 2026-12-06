@@ -87,6 +87,10 @@ class ApiServer(
                     "/notify/clear" -> { overlay.removeNotification(j.optString("id")); ok() }
                     "/camera" -> { overlay.showCameras(j); ok() }
                     "/camera/stop" -> { overlay.stopCameras(); ok() }
+                    "/overlay/pause" -> {
+                        overlay.pause(if (j.optBoolean("on", true)) parseSeconds(j.opt("seconds"), 15).coerceIn(1, 600) else 0)
+                        ok().put("paused", overlay.isPaused)
+                    }
                     "/entity/show" -> {
                         val d = j.opt("slot")?.toString()?.lastOrNull { it.isDigit() } ?: '1'
                         overlay.toggleDemand("e$d", forceShow = j.optBoolean("show", true), seconds = parseSeconds(j.opt("seconds"), -1))
@@ -118,6 +122,7 @@ class ApiServer(
         .put("permission", overlay.hasPermission())
         .put("overlay", overlay.isAttached)
         .put("cameras", overlay.camerasActive)
+        .put("paused", overlay.isPaused)
         .put("entities", overlay.entitiesJson())
         .put("ha_status", overlay.ha?.status ?: "")
         .put("key_service", KeyService.running)
