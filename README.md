@@ -46,3 +46,12 @@ Kamery (`camera`): `width`, `gap`, `align` (`start`/`center`/`end`), `bottom`, `
 Gotowy kod dla Home Assistanta jest w folderze `home-assistant/`.
 
 Ikony: [Material Design Icons](https://pictogrammers.com/library/mdi/) (Apache 2.0). Czcionki cyfrowe: DSEG (SIL OFL 1.1).
+
+
+## Blok w stylu launchera
+
+Zakładka **„Styl launchera”** na stronie ustawień (albo `POST /settings` z sekcją `block`) włącza jeden blok wyglądający jak nagłówek launchera tv-home: powitanie, zegar `H:mm` z sekundami, data i encje w półprzezroczystych kafelkach z ikonami MDI. Gdy blok jest włączony, zwykły zegar i wybrane encje są ukryte.
+
+```json
+{"block": {"enabled": true, "x": 0, "y": 0, "scale": 100, "greeting": true, "date": true, "seconds": true, "slots": "e1,e2,e3"}}
+```

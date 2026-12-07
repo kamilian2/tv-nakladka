@@ -128,6 +128,9 @@ class OverlayManager(private val ctx: Context) {
                 // przesunięcie całej grupy (zegar + encje) w % szerokości/wysokości ekranu
                 .put("group_dx", 0).put("group_dy", 0)
             "ha" -> JSONObject().put("url", "").put("token", "").put("interval", 5)
+            // blok jak na ekranie głównym launchera tv-home: powitanie, zegar z sekundami, data, encje w kafelkach
+            "block" -> JSONObject().put("enabled", false).put("x", 0).put("y", 0).put("scale", 100)
+                .put("greeting", true).put("date", true).put("seconds", true).put("slots", "e1,e2,e3")
             // zapisane kamery: c1_name, c1_url ... c6_name, c6_url
             "cams" -> JSONObject().also { o ->
                 for (i in 1..CAM_SLOTS) { o.put("c${i}_name", "Kamera $i"); o.put("c${i}_url", "") }
@@ -148,7 +151,7 @@ class OverlayManager(private val ctx: Context) {
             "none" to "Bez animacji"
         )
 
-        val SECTIONS = listOf("clock", "e1", "e2", "e3", "e4", "e5", "notify", "camera", "general", "ha", "cams", "keys")
+        val SECTIONS = listOf("clock", "e1", "e2", "e3", "e4", "e5", "block", "notify", "camera", "general", "ha", "cams", "keys")
         const val CAM_SLOTS = 6
         const val KEY_SLOTS = 6
 
@@ -186,6 +189,19 @@ class OverlayManager(private val ctx: Context) {
     private val contentExpiry = HashMap<String, Runnable>()
 
     private var clockFormat = SimpleDateFormat("HH:mm:ss", Locale("pl", "PL"))
+
+    // ---------- blok w stylu launchera ----------
+    private var block: LinearLayout? = null
+    private var bGreeting: TextView? = null
+    private var bClock: TextView? = null
+    private var bSec: TextView? = null
+    private var bDate: TextView? = null
+    private var bChips: LinearLayout? = null
+    private var bChipsSig = ""
+
+    private fun blockOn() = cfg("block").optBoolean("enabled", false)
+    private fun blockSlots(): List<String> =
+        cfg("block").optString("slots", "e1,e2,e3").split(",").map { it.trim() }.filter { it in SLOTS }
 
     private val notifications = HashMap<String, View>()
     private val notificationExpiry = HashMap<String, Runnable>()
@@ -385,7 +401,8 @@ class OverlayManager(private val ctx: Context) {
             pill.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> position(name) }
             elements[name] = Element(pill, inner, icon, text)
         }
-        r.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> for (n in ELEMENTS) position(n) }
+        buildBlock(r)
+        r.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> for (n in ELEMENTS) position(n); positionBlock() }
 
         try {
             wm.addView(r, lp)
@@ -409,6 +426,7 @@ class OverlayManager(private val ctx: Context) {
         root = null
         if (current === this) current = null
         corners.clear(); elements.clear()
+        block = null; bChipsSig = ""
         notifications.clear(); notificationExpiry.clear()
     }
 
@@ -446,6 +464,7 @@ class OverlayManager(private val ctx: Context) {
     private fun refreshAll() {
         if (root == null) return
         for (name in ELEMENTS) styleElement(name)
+        styleBlock()
         for (b in corners.values) {
             val m = ctx.dp(cfg("general").optDouble("margin", 24.0).toFloat())
             (b.layoutParams as FrameLayout.LayoutParams).setMargins(m, m, m, m)
@@ -511,8 +530,10 @@ class OverlayManager(private val ctx: Context) {
             el.text.text = item?.text ?: if (editMode) ELEMENT_NAMES[name] else ""
             el.pill.visibility = if (show) View.VISIBLE else View.GONE
         }
+        if (blockOn() && (name == "clock" || name in blockSlots())) el.pill.visibility = View.GONE
         if (isPaused) el.pill.visibility = View.GONE
         position(name)
+        if (name != "clock") updateBlockChips()
     }
 
     /** Tło: jednolite, szkło (jasne/ciemne, jak w iOS), sama ramka. */
@@ -617,6 +638,119 @@ class OverlayManager(private val ctx: Context) {
         }
     }
 
+    // ================= blok jak w launcherze =================
+    // Wymiary, kroje i kolory takie same jak w nagłówku launchera tv-home (MainActivity.buildHeader).
+
+    private fun bText(sp: Float, family: String, color: Int) = TextView(ctx).apply {
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp)
+        typeface = Typeface.create(family, Typeface.NORMAL)
+        setTextColor(color)
+        includeFontPadding = false
+    }
+
+    private fun buildBlock(r: FrameLayout) {
+        val b = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.START }
+        val g = bText(10f, "sans-serif-medium", 0xB3FFFFFF.toInt()).apply { letterSpacing = 0.25f; isSingleLine = true }
+        val row = LinearLayout(ctx).apply { gravity = Gravity.BOTTOM or Gravity.START }
+        val c = bText(54f, "sans-serif-thin", Color.WHITE).apply { fontFeatureSettings = "tnum" }
+        val sec = bText(22f, "sans-serif-thin", 0xCCFFFFFF.toInt()).apply { fontFeatureSettings = "tnum" }
+        row.addView(c)
+        row.addView(sec, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = ctx.dp(6f); bottomMargin = ctx.dp(8f) })
+        val d = bText(10f, "sans-serif-medium", 0x99FFFFFF.toInt()).apply { letterSpacing = 0.22f; isSingleLine = true }
+        val chips = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.START }
+        for (t in listOf(g, c, sec, d)) t.setShadowLayer(ctx.dp(10f).toFloat(), 0f, ctx.dp(1f).toFloat(), 0xB3000000.toInt())
+        b.addView(g, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = ctx.dp(4f) })
+        b.addView(row, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dp(2f); bottomMargin = ctx.dp(6f) })
+        b.addView(d)
+        b.addView(chips, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dp(6f) })
+        r.addView(b, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.LEFT))
+        b.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionBlock() }
+        block = b; bGreeting = g; bClock = c; bSec = sec; bDate = d; bChips = chips
+    }
+
+    private fun styleBlock() {
+        val b = block ?: return
+        val c = cfg("block")
+        val f = (c.optDouble("scale", 100.0).coerceIn(50.0, 250.0) / 100.0).toFloat()
+        b.pivotX = 0f; b.pivotY = 0f
+        b.scaleX = f; b.scaleY = f
+        bGreeting?.visibility = if (c.optBoolean("greeting", true)) View.VISIBLE else View.GONE
+        bDate?.visibility = if (c.optBoolean("date", true)) View.VISIBLE else View.GONE
+        bSec?.visibility = if (c.optBoolean("seconds", true)) View.VISIBLE else View.GONE
+        b.visibility = if (blockOn() && !isPaused) View.VISIBLE else View.GONE
+        bChipsSig = ""
+        updateBlockClock(System.currentTimeMillis())
+        updateBlockChips()
+        positionBlock()
+    }
+
+    private fun updateBlockClock(now: Long) {
+        if (block?.visibility != View.VISIBLE) return
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = now }
+        val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
+        bGreeting?.text = if (h < 5) "DOBRANOC" else if (h < 12) "DZIEŃ DOBRY" else if (h < 18) "MIŁEGO DNIA" else "DOBRY WIECZÓR"
+        bClock?.text = SimpleDateFormat("H:mm", Locale("pl", "PL")).format(Date(now))
+        bSec?.text = String.format(Locale.US, "%02d", cal.get(java.util.Calendar.SECOND))
+        bDate?.text = SimpleDateFormat("EEEE  d MMMM", Locale("pl", "PL")).format(Date(now)).uppercase(Locale("pl", "PL"))
+    }
+
+    /** Kafelki encji: półprzezroczyste, z ikoną MDI – jak pod zegarem w launcherze. */
+    private fun updateBlockChips() {
+        val box = bChips ?: return
+        if (!blockOn()) return
+        val rows = ArrayList<Pair<String, String>>()
+        for (s in blockSlots()) {
+            val c = cfg(s)
+            val content = contents[s]
+            val pool = pool(s)
+            val item = if (pool.isNotEmpty()) pool[(content?.index ?: 0) % pool.size] else null
+            val demandOk = !c.optBoolean("on_demand", false) || s in demandShown
+            if (item == null || item.text.isBlank() || !(c.optBoolean("visible", true) && demandOk)) continue
+            rows.add(item.text to item.icon)
+        }
+        val sig = rows.joinToString("|") { it.first + "#" + it.second }
+        if (sig == bChipsSig) return
+        bChipsSig = sig
+        box.removeAllViews()
+        for ((text, icon) in rows) {
+            val chip = LinearLayout(ctx).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(ctx.dp(14f), ctx.dp(6f), ctx.dp(16f), ctx.dp(6f))
+                background = GradientDrawable().apply {
+                    cornerRadius = ctx.dp(18f).toFloat()
+                    setColor(0x59000000)
+                    setStroke(ctx.dp(1f), 0x26FFFFFF)
+                }
+            }
+            val glyph = if (icon.startsWith("mdi:")) Mdi.glyph(icon) else null
+            if (glyph != null || (icon.isNotBlank() && !icon.startsWith("mdi:"))) {
+                val ic = bText(17f, "sans-serif", 0xE6FFFFFF.toInt())
+                if (glyph != null) { ic.typeface = Mdi.typeface; ic.text = glyph } else ic.text = icon
+                chip.addView(ic, LinearLayout.LayoutParams(-2, -2).apply { rightMargin = ctx.dp(8f) })
+            }
+            val t = bText(14f, "sans-serif-medium", Color.WHITE).apply {
+                isSingleLine = true
+                this.text = text
+                setShadowLayer(ctx.dp(6f).toFloat(), 0f, ctx.dp(1f).toFloat(), 0x99000000.toInt())
+            }
+            chip.addView(t)
+            box.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dp(8f) })
+        }
+    }
+
+    private fun positionBlock() {
+        val r = root ?: return
+        val b = block ?: return
+        val c = cfg("block")
+        val m = ctx.dp(cfg("general").optDouble("margin", 24.0).toFloat())
+        val w = b.width * b.scaleX
+        val h = b.height * b.scaleY
+        val freeW = (r.width - 2 * m - w).coerceAtLeast(0f)
+        val freeH = (r.height - 2 * m - h).coerceAtLeast(0f)
+        b.translationX = m + freeW * (c.optDouble("x", 0.0).coerceIn(0.0, 100.0) / 100.0).toFloat()
+        b.translationY = m + freeH * (c.optDouble("y", 0.0).coerceIn(0.0, 100.0) / 100.0).toFloat()
+    }
+
     /** Ustawia element w miejscu x%, y% ekranu (z marginesem bezpieczeństwa). */
     private fun position(name: String) {
         val r = root ?: return
@@ -664,6 +798,7 @@ class OverlayManager(private val ctx: Context) {
         override fun run() {
             val now = System.currentTimeMillis()
             elements["clock"]?.text?.text = clockFormat.format(Date(now))
+            updateBlockClock(now)
             handler.postDelayed(this, 1000 - (now % 1000) + 10)
         }
     }

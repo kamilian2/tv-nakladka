@@ -46,7 +46,7 @@
 <div id="toast"></div>
 
 <script>
-const TABS = [["clock","Zegar"],["e1","Encja 1"],["e2","Encja 2"],["e3","Encja 3"],["e4","Encja 4"],["e5","Encja 5"],["group","Przesuń wszystko"],["camera","Kamery"],["other","Inne"],["keys","Pilot i kamery"],["ha","Home Assistant"]];
+const TABS = [["clock","Zegar"],["e1","Encja 1"],["e2","Encja 2"],["e3","Encja 3"],["e4","Encja 4"],["e5","Encja 5"],["block","Styl launchera"],["group","Przesuń wszystko"],["camera","Kamery"],["other","Inne"],["keys","Pilot i kamery"],["ha","Home Assistant"]];
 let S = null, tab = "clock", timers = {};
 
 const $ = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstChild; };
@@ -211,6 +211,31 @@ function render() {
       m.appendChild(cond);
       loadEntities();
     }
+  }
+
+  if (tab === "block") {
+    const c = card("Zegar i encje jak na ekranie głównym",
+      $(`<div class="hint" style="margin-top:0">Jeden blok w stylu launchera tv-home: powitanie, duży zegar z sekundami, data i encje w półprzezroczystych kafelkach. Gdy jest włączony, zwykły zegar i wybrane encje są ukryte. Na ekranie głównym launcher chowa nakładkę, bo pokazuje to samo.</div>`),
+      check("block", "enabled", "Włącz blok w stylu launchera"),
+      range("block", "x", "Położenie poziome % (0 = lewo, 100 = prawo)", 0, 100, 0.5),
+      range("block", "y", "Położenie pionowe % (0 = góra, 100 = dół)", 0, 100, 0.5),
+      range("block", "scale", "Wielkość %", 50, 250, 5),
+      check("block", "greeting", "Powitanie (Dzień dobry / Dobry wieczór)"),
+      check("block", "date", "Data"),
+      check("block", "seconds", "Sekundy"));
+    const cur = (S.config.block.slots || "").split(",").map(x => x.trim());
+    for (const k of ["e1","e2","e3","e4","e5"]) {
+      const el = $(`<div class="row"><label>Pokaż w bloku: Encja ${k.slice(1)}</label><div><input type="checkbox" ${cur.includes(k) ? "checked" : ""}></div><output></output></div>`);
+      el.querySelector("input").onchange = () => {
+        const sel = [...c.querySelectorAll("input[data-slot]")].filter(i => i.checked).map(i => i.dataset.slot);
+        save("block", "slots", sel.join(","));
+      };
+      el.querySelector("input").dataset.slot = k;
+      c.appendChild(el);
+    }
+    c.appendChild($(`<div class="hint">Encje ustawiasz jak dotąd w zakładkach „Encja 1…5” (etykieta, ikona MDI, warunek pokazywania).</div>`));
+    c.appendChild(buttons([["Przywróć domyślne", () => reset(["block"])]]));
+    m.appendChild(c);
   }
 
   if (tab === "group") {
