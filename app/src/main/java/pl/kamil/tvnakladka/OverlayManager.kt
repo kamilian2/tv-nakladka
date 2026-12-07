@@ -131,6 +131,8 @@ class OverlayManager(private val ctx: Context) {
             // blok jak na ekranie głównym launchera tv-home: powitanie, zegar z sekundami, data, encje w kafelkach
             "block" -> JSONObject().put("enabled", false).put("x", 0).put("y", 0).put("scale", 100)
                 .put("greeting", true).put("date", true).put("seconds", true).put("slots", "e1,e2,e3")
+                // odstęp między kafelkami encji (dp) i krycie ich tła (%)
+                .put("gap", 8).put("opacity", 35)
             // zapisane kamery: c1_name, c1_url ... c6_name, c6_url
             "cams" -> JSONObject().also { o ->
                 for (i in 1..CAM_SLOTS) { o.put("c${i}_name", "Kamera $i"); o.put("c${i}_url", "") }
@@ -530,7 +532,8 @@ class OverlayManager(private val ctx: Context) {
             el.text.text = item?.text ?: if (editMode) ELEMENT_NAMES[name] else ""
             el.pill.visibility = if (show) View.VISIBLE else View.GONE
         }
-        if (blockOn() && (name == "clock" || name in blockSlots())) el.pill.visibility = View.GONE
+        // blok przejmuje zegar i encje – stare pola znikają (także encje odznaczone w bloku)
+        if (blockOn()) el.pill.visibility = View.GONE
         if (isPaused) el.pill.visibility = View.GONE
         position(name)
         if (name != "clock") updateBlockChips()
@@ -708,7 +711,10 @@ class OverlayManager(private val ctx: Context) {
             if (item == null || item.text.isBlank() || !(c.optBoolean("visible", true) && demandOk)) continue
             rows.add(item.text to item.icon)
         }
-        val sig = rows.joinToString("|") { it.first + "#" + it.second }
+        val bc = cfg("block")
+        val gap = ctx.dp(bc.optDouble("gap", 8.0).coerceIn(0.0, 40.0).toFloat())
+        val op = bc.optDouble("opacity", 35.0).coerceIn(0.0, 100.0)
+        val sig = rows.joinToString("|") { it.first + "#" + it.second } + "@" + gap + "/" + op
         if (sig == bChipsSig) return
         bChipsSig = sig
         box.removeAllViews()
@@ -718,8 +724,9 @@ class OverlayManager(private val ctx: Context) {
                 setPadding(ctx.dp(14f), ctx.dp(6f), ctx.dp(16f), ctx.dp(6f))
                 background = GradientDrawable().apply {
                     cornerRadius = ctx.dp(18f).toFloat()
-                    setColor(0x59000000)
-                    setStroke(ctx.dp(1f), 0x26FFFFFF)
+                    setColor(Color.argb((op * 2.55).toInt(), 0, 0, 0))
+                    // obrys słabnie razem z tłem (przy 35 % jak w launcherze)
+                    setStroke(ctx.dp(1f), Color.argb((0x26 * (op / 35.0)).coerceAtMost(80.0).toInt(), 255, 255, 255))
                 }
             }
             val glyph = if (icon.startsWith("mdi:")) Mdi.glyph(icon) else null
@@ -734,7 +741,7 @@ class OverlayManager(private val ctx: Context) {
                 setShadowLayer(ctx.dp(6f).toFloat(), 0f, ctx.dp(1f).toFloat(), 0x99000000.toInt())
             }
             chip.addView(t)
-            box.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ctx.dp(8f) })
+            box.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { topMargin = gap })
         }
     }
 
