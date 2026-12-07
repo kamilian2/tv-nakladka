@@ -133,6 +133,8 @@ class OverlayManager(private val ctx: Context) {
                 .put("greeting", true).put("date", true).put("seconds", true).put("slots", "e1,e2,e3")
                 // odstęp między kafelkami encji (dp) i krycie ich tła (%)
                 .put("gap", 8).put("opacity", 35)
+                // wielkość zegara (sp, jak w launcherze 54) i przesunięcia zegara/daty w poziomie (dp, − w lewo)
+                .put("clock_size", 54).put("clock_dx", 0).put("date_dx", 0)
             // zapisane kamery: c1_name, c1_url ... c6_name, c6_url
             "cams" -> JSONObject().also { o ->
                 for (i in 1..CAM_SLOTS) { o.put("c${i}_name", "Kamera $i"); o.put("c${i}_url", "") }
@@ -680,6 +682,12 @@ class OverlayManager(private val ctx: Context) {
         bGreeting?.visibility = if (c.optBoolean("greeting", true)) View.VISIBLE else View.GONE
         bDate?.visibility = if (c.optBoolean("date", true)) View.VISIBLE else View.GONE
         bSec?.visibility = if (c.optBoolean("seconds", true)) View.VISIBLE else View.GONE
+        val cs = c.optDouble("clock_size", 54.0).coerceIn(20.0, 120.0).toFloat()
+        bClock?.setTextSize(TypedValue.COMPLEX_UNIT_SP, cs)
+        bSec?.setTextSize(TypedValue.COMPLEX_UNIT_SP, cs * 22f / 54f)
+        (bSec?.layoutParams as? LinearLayout.LayoutParams)?.let { it.bottomMargin = ctx.dp(8f * cs / 54f); bSec?.layoutParams = it }
+        (bClock?.parent as? View)?.translationX = ctx.dp(c.optDouble("clock_dx", 0.0).coerceIn(-300.0, 300.0).toFloat()).toFloat()
+        bDate?.translationX = ctx.dp(c.optDouble("date_dx", 0.0).coerceIn(-300.0, 300.0).toFloat()).toFloat()
         b.visibility = if (blockOn() && !isPaused) View.VISIBLE else View.GONE
         bChipsSig = ""
         updateBlockClock(System.currentTimeMillis())

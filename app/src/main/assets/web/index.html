@@ -223,6 +223,9 @@ function render() {
       check("block", "greeting", "Powitanie (Dzień dobry / Dobry wieczór)"),
       check("block", "date", "Data"),
       check("block", "seconds", "Sekundy"),
+      range("block", "clock_size", "Wielkość zegara (54 = jak w launcherze)", 20, 120, 1),
+      range("block", "clock_dx", "Zegar: w lewo (−) / w prawo (+) dp", -300, 300, 1),
+      range("block", "date_dx", "Data: w lewo (−) / w prawo (+) dp", -300, 300, 1),
       range("block", "gap", "Odstęp między encjami (dp)", 0, 40, 1),
       range("block", "opacity", "Krycie tła kafelków % (0 = przezroczyste)", 0, 100, 1));
     const cur = (S.config.block.slots || "").split(",").map(x => x.trim());
